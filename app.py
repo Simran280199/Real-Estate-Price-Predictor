@@ -11,38 +11,35 @@ st.set_page_config(
     layout="centered"
 )
 
+
 # ---------------- BACKGROUND FUNCTION ----------------
-def set_bg(file_name):
+def set_bg():
+    import base64
+    import os
 
-    # Absolute path (works on Streamlit Cloud)
-    current_dir = os.path.dirname(__file__)
-    image_path = os.path.join(current_dir, file_name)
+    # get current file folder (very important for streamlit cloud)
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    img_path = os.path.join(BASE_DIR, "assets", "image.png")
 
-    if not os.path.exists(image_path):
-        st.error(f"Background image not found: {file_name}")
+    if not os.path.exists(img_path):
+        st.warning("Background image not found → " + img_path)
         return
 
-    with open(image_path, "rb") as f:
+    with open(img_path, "rb") as f:
         encoded = base64.b64encode(f.read()).decode()
 
-    st.markdown(f"""
-    <style>
-    .stApp {{
-        background-image: url("data:image/png;base64,{encoded}");
-        background-size: cover;
-        background-position: center;
-        background-attachment: fixed;
-    }}
-
-    .glass {{
-        background: rgba(0,0,0,0.55);
-        padding: 25px;
-        border-radius: 18px;
-        backdrop-filter: blur(10px);
-        box-shadow: 0px 8px 25px rgba(0,0,0,0.4);
-    }}
-    </style>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        f"""
+        <style>
+        .stApp {{
+            background-image: url("data:image/png;base64,{encoded}");
+            background-size: cover;
+            background-attachment: fixed;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 # APPLY BACKGROUND
