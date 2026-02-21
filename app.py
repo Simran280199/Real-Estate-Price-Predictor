@@ -37,7 +37,8 @@ def set_bg(image_file):
     </style>
     """, unsafe_allow_html=True)
 
-set_bg("assets/bg.png")
+set_bg("assets/image.png")
+
 
 # ---------------- LOAD MODEL ----------------
 model = joblib.load("model.pkl")
