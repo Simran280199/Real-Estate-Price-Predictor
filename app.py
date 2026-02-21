@@ -1,126 +1,79 @@
 import streamlit as st
 import pandas as pd
 import joblib
-import base64
 import os
+import base64
 
-# ---------------- PAGE CONFIG ----------------
-st.set_page_config(
-    page_title="Real Estate Price Predictor",
-    page_icon="🏠",
-    layout="centered"
-)
+st.set_page_config(page_title="Real Estate Price Predictor", page_icon="🏠", layout="centered")
 
-
-# ---------------- BACKGROUND FUNCTION ----------------
+# ---------- BACKGROUND ----------
 def set_bg():
-    import base64
-    import os
-
-    # get current file folder (very important for streamlit cloud)
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    img_path = os.path.join(BASE_DIR, "assets", "image.png")
-
-    if not os.path.exists(img_path):
-        st.warning("Background image not found → " + img_path)
+    folder = os.path.join(os.path.dirname(__file__), "assets")
+    if not os.path.exists(folder):
         return
 
-    with open(img_path, "rb") as f:
-        encoded = base64.b64encode(f.read()).decode()
+    images = [f for f in os.listdir(folder) if f.endswith(("png","jpg","jpeg"))]
+    if not images:
+        return
 
-    st.markdown(
-        f"""
-        <style>
-        .stApp {{
-            background-image: url("data:image/png;base64,{encoded}");
-            background-size: cover;
-            background-attachment: fixed;
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
+    path = os.path.join(folder, images[0])
+    with open(path, "rb") as f:
+        data = base64.b64encode(f.read()).decode()
 
+    st.markdown(f"""
+    <style>
+    .stApp {{
+        background-image: url("data:image/png;base64,{data}");
+        background-size: cover;
+        background-position: center;
+    }}
+    </style>
+    """, unsafe_allow_html=True)
 
-# APPLY BACKGROUND
-# ---------------- AUTO BACKGROUND DETECTION ----------------
-def auto_background():
-    folder = "assets"
-    if not os.path.exists(folder):
-        return None
+set_bg()
 
-    for file in os.listdir(folder):
-        if file.lower().endswith((".png", ".jpg", ".jpeg")):
-            return os.path.join(folder, file)
+# ---------- LOAD MODEL ----------
+model = joblib.load("model.pkl")
+columns = joblib.load("columns.pkl")
 
-    return None
+st.title("🏠 Real Estate Price Predictor")
+st.write("AI Powered Property Valuation")
 
-bg = auto_background()
+# ---------- USER INPUT ----------
+area = st.number_input("Area (sqft)", 300, 10000, 1000)
+bedrooms = st.selectbox("Bedrooms", [1,2,3,4,5,6])
+bathrooms = st.selectbox("Bathrooms", [1,2,3,4,5])
+age = st.slider("Property Age (years)", 0, 30, 5)
+metro = st.slider("Distance to Metro (km)", 0.1, 20.0, 2.0)
+hospital = st.slider("Distance to Hospital (km)", 0.1, 20.0, 1.5)
+mall = st.slider("Distance to Mall (km)", 0.1, 20.0, 3.0)
+aqi = st.slider("Pollution AQI", 10, 400, 120)
+parking = st.selectbox("Parking", [0,1])
+city = st.selectbox("City", [c.replace("city_","") for c in columns if "city_" in c])
 
-if bg:
-    set_bg(bg)
-else:
-    st.warning("No background image found in assets folder")
+# ---------- PREPARE DATA ----------
+def prepare_input():
+    data = dict.fromkeys(columns, 0)
 
+    data["area_sqft"] = area
+    data["bedrooms"] = bedrooms
+    data["bathrooms"] = bathrooms
+    data["age_years"] = age
+    data["distance_metro_km"] = metro
+    data["distance_hospital_km"] = hospital
+    data["distance_mall_km"] = mall
+    data["pollution_aqi"] = aqi
+    data["parking"] = parking
+    data[f"city_{city}"] = 1
 
+    return pd.DataFrame([data])
 
-# ---------------- LOAD MODEL ----------------
-@st.cache_resource
-def load_model():
+# ---------- PREDICT ----------
+if st.button("Predict Price"):
     try:
-        model = joblib.load("model.pkl")
-        columns = joblib.load("columns.pkl")
-        return model, columns
+        input_df = prepare_input()
+        prediction = model.predict(input_df)[0]
+        st.success(f"Estimated Price: ₹ {int(prediction):,}")
     except Exception as e:
-        st.error("Model files missing or corrupted.")
-        st.stop()
-
-model, columns = load_model()
-
-
-# ---------------- HEADER ----------------
-st.markdown("""
-<div class="glass">
-<h1 style='text-align:center;color:white;'>🏠 Real Estate Price Predictor</h1>
-<p style='text-align:center;color:#dddddd;'>AI Powered Property Valuation</p>
-</div>
-""", unsafe_allow_html=True)
-
-st.write("")
-
-
-# ---------------- INPUT FORM ----------------
-with st.container():
-
-    st.markdown('<div class="glass">', unsafe_allow_html=True)
-
-    area = st.number_input("Area (sqft)", 200, 10000, 1000)
-
-    bhk = st.selectbox("BHK", [1,2,3,4,5])
-
-    bath = st.selectbox("Bathrooms", [1,2,3,4,5])
-
-    location = st.selectbox("Location", columns)
-
-    predict = st.button("Predict Price")
-
-    st.markdown('</div>', unsafe_allow_html=True)
-
-
-# ---------------- PREDICTION ----------------
-if predict:
-    try:
-        input_data = pd.DataFrame([[area, bhk, bath, location]],
-                                  columns=["total_sqft", "bhk", "bath", "location"])
-
-        price = model.predict(input_data)[0]
-
-        st.markdown(f"""
-        <div class="glass">
-        <h2 style='text-align:center;color:#00ffae;'>Estimated Price</h2>
-        <h1 style='text-align:center;color:white;'>₹ {price:,.2f} Lakhs</h1>
-        </div>
-        """, unsafe_allow_html=True)
-
-    except Exception as e:
-        st.error("Prediction failed. Check model input format.")
+        st.error("Prediction failed")
+        st.exception(e)
