@@ -2,132 +2,110 @@ import streamlit as st
 import pandas as pd
 import joblib
 import base64
-
-st.title("🏠 Real Estate Price Predictor")
-st.write("Enter property details from the sidebar and click Predict.")
+import os
 
 # ---------------- PAGE CONFIG ----------------
-st.set_page_config(page_title="Smart Property Valuation", layout="wide")
+st.set_page_config(
+    page_title="Real Estate Price Predictor",
+    page_icon="🏠",
+    layout="centered"
+)
 
-# ---------------- BLUR BACKGROUND ----------------
-def set_bg(image_file):
-    with open(image_file, "rb") as f:
+# ---------------- BACKGROUND FUNCTION ----------------
+def set_bg(file_name):
+
+    # Absolute path (works on Streamlit Cloud)
+    current_dir = os.path.dirname(__file__)
+    image_path = os.path.join(current_dir, file_name)
+
+    if not os.path.exists(image_path):
+        st.error(f"Background image not found: {file_name}")
+        return
+
+    with open(image_path, "rb") as f:
         encoded = base64.b64encode(f.read()).decode()
 
     st.markdown(f"""
     <style>
-
     .stApp {{
-        background: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)),
-        url("data:image/png;base64,{encoded}");
+        background-image: url("data:image/png;base64,{encoded}");
         background-size: cover;
         background-position: center;
         background-attachment: fixed;
     }}
 
-    /* Glass cards */
     .glass {{
-        background: rgba(255,255,255,0.08);
-        backdrop-filter: blur(10px);
-        padding: 30px;
+        background: rgba(0,0,0,0.55);
+        padding: 25px;
         border-radius: 18px;
+        backdrop-filter: blur(10px);
         box-shadow: 0px 8px 25px rgba(0,0,0,0.4);
     }}
-
     </style>
     """, unsafe_allow_html=True)
 
+
+# APPLY BACKGROUND
 set_bg("assets/image.png")
 
 
 # ---------------- LOAD MODEL ----------------
-model = joblib.load("model.pkl")
-columns = joblib.load("columns.pkl")
+@st.cache_resource
+def load_model():
+    try:
+        model = joblib.load("model.pkl")
+        columns = joblib.load("columns.pkl")
+        return model, columns
+    except Exception as e:
+        st.error("Model files missing or corrupted.")
+        st.stop()
+
+model, columns = load_model()
+
 
 # ---------------- HEADER ----------------
-st.markdown("<h1 style='text-align:center;color:white;'>🏠 Smart Property Valuation</h1>", unsafe_allow_html=True)
-st.markdown("<h4 style='text-align:center;color:#dcdcdc;'>AI Powered Real Estate Advisor</h4>", unsafe_allow_html=True)
+st.markdown("""
+<div class="glass">
+<h1 style='text-align:center;color:white;'>🏠 Real Estate Price Predictor</h1>
+<p style='text-align:center;color:#dddddd;'>AI Powered Property Valuation</p>
+</div>
+""", unsafe_allow_html=True)
+
 st.write("")
 
-# ---------------- SIDEBAR INPUT ----------------
-st.sidebar.header("Property Details")
 
-area = st.sidebar.number_input("Area (sqft)", 300, 5000, 1200)
-bedrooms = st.sidebar.slider("Bedrooms", 1, 6, 3)
-bathrooms = st.sidebar.slider("Bathrooms", 1, 5, 2)
-age = st.sidebar.slider("Property Age", 0, 30, 5)
+# ---------------- INPUT FORM ----------------
+with st.container():
 
-metro = st.sidebar.number_input("Distance to Metro (km)", 0.1, 10.0, 1.0)
-hospital = st.sidebar.number_input("Distance to Hospital (km)", 0.1, 10.0, 1.5)
-mall = st.sidebar.number_input("Distance to Mall (km)", 0.1, 10.0, 2.0)
+    st.markdown('<div class="glass">', unsafe_allow_html=True)
 
-aqi = st.sidebar.slider("Pollution AQI", 40, 300, 120)
-parking = st.sidebar.selectbox("Parking", [0,1])
+    area = st.number_input("Area (sqft)", 200, 10000, 1000)
 
-city = st.sidebar.selectbox("City", ["Delhi","Gurgaon","Noida","Faridabad","Ghaziabad"])
+    bhk = st.selectbox("BHK", [1,2,3,4,5])
 
-listed_price = st.sidebar.number_input("Seller Asking Price ₹", 0, 50000000, 0)
+    bath = st.selectbox("Bathrooms", [1,2,3,4,5])
 
-# ---------------- PREPARE INPUT ----------------
-input_data = {
-    "area_sqft": area,
-    "bedrooms": bedrooms,
-    "bathrooms": bathrooms,
-    "age_years": age,
-    "distance_metro_km": metro,
-    "distance_hospital_km": hospital,
-    "distance_mall_km": mall,
-    "pollution_aqi": aqi,
-    "parking": parking,
-}
+    location = st.selectbox("Location", columns)
 
-for col in columns:
-    if "city_" in col:
-        input_data[col] = 1 if col == f"city_{city}" else 0
+    predict = st.button("Predict Price")
 
-input_df = pd.DataFrame([input_data])
-input_df = input_df.reindex(columns=columns, fill_value=0)
+    st.markdown('</div>', unsafe_allow_html=True)
+
 
 # ---------------- PREDICTION ----------------
-if st.sidebar.button("Predict Price"):
+if predict:
+    try:
+        input_data = pd.DataFrame([[area, bhk, bath, location]],
+                                  columns=["total_sqft", "bhk", "bath", "location"])
 
-    predicted_price = model.predict(input_df)[0]
+        price = model.predict(input_data)[0]
 
-    col1, col2 = st.columns(2)
-
-    # PRICE CARD
-    with col1:
         st.markdown(f"""
         <div class="glass">
-        <h2 style="color:#00FFA6">Estimated Price</h2>
-        <h1 style="color:white">₹ {predicted_price:,.0f}</h1>
+        <h2 style='text-align:center;color:#00ffae;'>Estimated Price</h2>
+        <h1 style='text-align:center;color:white;'>₹ {price:,.2f} Lakhs</h1>
         </div>
         """, unsafe_allow_html=True)
 
-    # INVESTMENT INSIGHT
-    with col2:
-        if listed_price > 0:
-
-            diff = listed_price - predicted_price
-            percent = (diff/predicted_price)*100
-
-            if percent > 12:
-                msg = f"🔴 Overpriced by {percent:.1f}%"
-                color = "#ff5a5a"
-            elif percent < -12:
-                msg = f"🟢 Underpriced by {abs(percent):.1f}%"
-                color = "#00ff9f"
-            else:
-                msg = "🟡 Fair Price"
-                color = "#ffd166"
-
-            st.markdown(f"""
-            <div class="glass">
-            <h2 style="color:{color}">Investment Insight</h2>
-            <h2 style="color:white">{msg}</h2>
-            </div>
-            """, unsafe_allow_html=True)
-
-            st.write("---")
-st.write("App is running...")
-
+    except Exception as e:
+        st.error("Prediction failed. Check model input format.")
