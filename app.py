@@ -69,6 +69,28 @@ def prepare_input():
     return pd.DataFrame([data])
 
 # ---------- PREDICT ----------
+# ---------- PREPARE DATA ----------
+def prepare_input():
+    data = dict.fromkeys(columns, 0)
+
+    data["area_sqft"] = area
+    data["bedrooms"] = bedrooms
+    data["bathrooms"] = bathrooms
+    data["age_years"] = age
+    data["distance_metro_km"] = metro
+    data["distance_hospital_km"] = hospital
+    data["distance_mall_km"] = mall
+    data["pollution_aqi"] = aqi
+    data["parking"] = parking
+
+    city_column = f"city_{city}"
+    if city_column in data:
+        data[city_column] = 1
+
+    return pd.DataFrame([data])
+
+
+# ---------- PREDICT ----------
 if st.button("Predict Price"):
     try:
         input_df = prepare_input()
