@@ -46,7 +46,25 @@ def set_bg(file_name):
 
 
 # APPLY BACKGROUND
-set_bg("assets/image.png")
+# ---------------- AUTO BACKGROUND DETECTION ----------------
+def auto_background():
+    folder = "assets"
+    if not os.path.exists(folder):
+        return None
+
+    for file in os.listdir(folder):
+        if file.lower().endswith((".png", ".jpg", ".jpeg")):
+            return os.path.join(folder, file)
+
+    return None
+
+bg = auto_background()
+
+if bg:
+    set_bg(bg)
+else:
+    st.warning("No background image found in assets folder")
+
 
 
 # ---------------- LOAD MODEL ----------------
